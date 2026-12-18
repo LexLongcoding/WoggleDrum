@@ -1,0 +1,46 @@
+// Copyright (C) 2026 LexLongcoding
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Loads the built VST3 the way a DAW does - scan, instantiate, play, delete the
+// instance, unload the library, shut JUCE down - and checks every step returns. Guards against "the host
+// can't close" bugs (e.g. JUCE objects destroyed at library unload).
+//   ./SynthHostTest "<path to Woggle Drum.vst3>"
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <cstdio>
+// (The editor is not opened here: embedding a plug-in window needs a real desktop. SynthPaintBench creates,
+// paints and destroys the editor in-process.)
+
+int main (int argc, char** argv)
+{
+    if (argc < 2) { std::printf ("usage: SynthHostTest <plugin.vst3>\n"); return 2; }
+    {
+        juce::ScopedJuceInitialiser_GUI gui;
+        for (int round = 0; round < 3; ++round)   // open and close the plug-in several times, like a session reload
+        {
+            juce::VST3PluginFormat format;
+            juce::OwnedArray<juce::PluginDescription> found;
+            format.findAllTypesForFile (found, argv[1]);
+            if (found.isEmpty()) { std::printf ("FAIL: no plug-in found\n"); return 1; }
+            juce::String error;
+            auto instance = format.createInstanceFromDescription (*found[0], 48000.0, 512, error);
+            if (instance == nullptr) { std::printf ("FAIL: %s\n", error.toRawUTF8()); return 1; }
+            instance->enableAllBuses();
+            instance->prepareToPlay (48000.0, 512);
+            juce::AudioBuffer<float> buf (instance->getTotalNumOutputChannels(), 512);
+            juce::MidiBuffer midi;
+            midi.addEvent (juce::MidiMessage::noteOn (10, 36, (juce::uint8) 110), 0);
+            midi.addEvent (juce::MidiMessage::noteOn (10, 49, (juce::uint8) 110), 100);
+            for (int i = 0; i < 50; ++i) { instance->processBlock (buf, midi); midi.clear(); }
+            std::printf ("round %d: %s, %d outputs, latency %d, played\n", round + 1, instance->getName().toRawUTF8(),
+                         instance->getTotalNumOutputChannels(), instance->getLatencySamples());
+            std::fflush (stdout);
+            instance->releaseResources();
+            instance.reset();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+        }
+        std::printf ("instances deleted, shutting JUCE down\n");
+    }
+    std::printf ("PASS: host closed cleanly\n");
+    return 0;
+}
