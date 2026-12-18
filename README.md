@@ -97,9 +97,11 @@ publish a release: Actions -> *Build WoggleDrum* -> *Run workflow*, enter a vers
 ### Build it yourself
 Requires CMake 3.22+, a C++17 compiler and internet access (JUCE is fetched on first configure).
 
-**Windows** - Visual Studio 2022 or newer ("Desktop development with C++") and CMake:
+**Windows** - Visual Studio 2022 or newer ("Desktop development with C++" plus the "C++ Clang tools for
+Windows" component) and CMake. The build uses Visual Studio's Clang toolset, because MSVC's own compiler
+rejects part of the (unmodified) Plaits code:
 
-    cmake -B build -A x64
+    cmake -B build -A x64 -T ClangCL
     cmake --build build --config Release
 
 **Linux** (Debian/Ubuntu):

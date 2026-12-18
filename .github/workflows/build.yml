@@ -29,7 +29,7 @@ jobs:
 
       - name: Configure
         # No -G: CMake picks the newest Visual Studio on the runner (2022, 2026, ...)
-        run: cmake -B build -A x64
+        run: cmake -B build -A x64 -T ClangCL
 
       - name: Build
         run: cmake --build build --config Release --parallel

@@ -5,6 +5,13 @@ set(PRODUCT_TARGET       "WoggleDrum")          # file names: Woggle Drum.vst3, 
 set(PRODUCT_DISPLAY_NAME "Woggle Drum")         # the name your DAW shows
 # ----
 
+# Windows: build with Visual Studio's Clang toolset (ClangCL). MSVC's own compiler rejects valid C++ in the
+# Mutable Instruments code (explicit specialisations of static members in plaits/dsp/fm/algorithms.h), which we
+# keep unmodified. Needs the "C++ Clang tools for Windows" component of Visual Studio.
+if(CMAKE_GENERATOR MATCHES "Visual Studio" AND NOT CMAKE_GENERATOR_TOOLSET)
+    set(CMAKE_GENERATOR_TOOLSET "ClangCL")
+endif()
+
 project(${PRODUCT_TARGET} VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
