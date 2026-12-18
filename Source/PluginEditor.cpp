@@ -462,6 +462,11 @@ void SynthEditor::updatePatchText()
 {
     auto& pm = synth.patches;
     const int n = pm.getDisplayNumber();
+    if (pm.getCurrentName() != shownPatch)   // another patch: its voices aren't the presets shown before
+    {
+        if (shownPatch.isNotEmpty()) for (auto& v : synth.voicePresetName) v.clear();
+        shownPatch = pm.getCurrentName();
+    }
     lcd.setPatchText ("PATCH " + (n > 0 ? juce::String (n).paddedLeft ('0', 2) : juce::String ("--"))
                       + " // " + pm.getCurrentName() + (pm.isModified() ? " *" : ""));
 }

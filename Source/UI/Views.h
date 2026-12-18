@@ -65,6 +65,8 @@ private:
     std::vector<std::unique_ptr<Knob>> voiceKnobs;
     std::vector<std::unique_ptr<ModScope>> scopes;
     juce::ComboBox engineBox;
+    juce::TextButton voiceButton { "VOICE PRESETS" };
+    juce::String shownVoice;
     juce::Rectangle<int> voiceArea, modArea;
     int selected = 0, shownEngine = -1;
 };

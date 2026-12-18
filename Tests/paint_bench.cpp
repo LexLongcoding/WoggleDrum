@@ -192,6 +192,35 @@ int main (int argc, char** argv)
         return 0;
     }
 
+    // voice presets: a factory voice into a pad, saved as a file, loaded into another pad - same sound, mix kept
+    {
+        const auto& f = VoicePresets::factory();
+        int fi = -1;
+        for (int i = 0; i < (int) f.size(); ++i) if (f[(size_t) i].name == "WOGGLE MACHINE // SNARE") fi = i;
+        auto val = [&p] (int pad, const char* sfx) { return p.apvts.getRawParameterValue (Params::padId (pad, sfx))->load(); };
+        const float levelBefore = val (PadMap::LowTom, "level"), panBefore = val (PadMap::LowTom, "pan");
+        p.applyVoice (PadMap::Snare, f[(size_t) juce::jmax (0, fi)].voice, "TEST");
+        const bool saved = p.saveUserVoice (PadMap::Snare, "BENCH TEST VOICE");
+        const auto file = SynthProcessor::getVoiceFolder().getChildFile (juce::String ("BENCH TEST VOICE") + SynthProcessor::voiceFileExtension);
+        const bool loaded = p.loadUserVoice (PadMap::LowTom, file);
+        int diffs = 0;
+        for (const auto& pp : Params::padParams())
+        {
+            const std::string sx (pp.suffix);
+            if (sx == "level" || sx == "pan") continue;
+            if (std::abs (val (PadMap::Snare, pp.suffix) - val (PadMap::LowTom, pp.suffix)) > 1e-4f) ++diffs;
+            if (pp.modulatable)
+                for (const char* cv : { "_cvs", "_cvd" })
+                    if (std::abs (val (PadMap::Snare, (sx + cv).c_str()) - val (PadMap::LowTom, (sx + cv).c_str())) > 1e-4f) ++diffs;
+        }
+        const bool mixKept = val (PadMap::LowTom, "level") == levelBefore && val (PadMap::LowTom, "pan") == panBefore;
+        std::printf ("%s voice presets: %d factory voices, save %d, load %d, %d differences, level/pan kept %d\n",
+                     fi >= 0 && saved && loaded && diffs == 0 && mixKept ? "PASS" : "FAIL", (int) f.size(), saved, loaded, diffs, mixKept);
+        file.deleteFile();
+        p.patches.load (0);
+        for (auto& v : p.voicePresetName) v.clear();
+    }
+
     // trigger some pads so meters / glow show something, then screenshot each view
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
     ed->setSize (Theme::designWidth, Theme::designHeight);
@@ -199,6 +228,7 @@ int main (int argc, char** argv)
     for (int k = 0; k < (int) p.patches.getEntries().size(); ++k)   // a kit with CV routings, to show them
         if (p.patches.getEntries()[(size_t) k].name == "WOGGLE MACHINE") p.patches.load (k);
     editor->selectPad (PadMap::Snare);
+    p.voicePresetName[PadMap::Snare] = "WOGGLE MACHINE // SNARE";
     const char* names[] = { "view_rack.png", "view_pad.png", "view_seq.png", "view_woggle.png" };
     for (int v = 0; v < 4; ++v)
     {

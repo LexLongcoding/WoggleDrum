@@ -6,6 +6,7 @@
 #include "Engines/PadEngine.h"
 #include "Engines/EngineCatalog.h"
 #include "Modulation.h"
+#include "VoicePresets.h"
 #include "DspUtils.h"
 #include "Product.h"
 #include <vector>
@@ -153,6 +154,20 @@ public:
     }
     const Mod::Engine& getModulation() const { return mod; }
     bool isPadSounding (int pad) const { return padSounding[static_cast<size_t> (pad)].load (std::memory_order_relaxed); }
+
+    //==============================================================================
+    // Voice presets (message thread): a pad's engine, controls and CV routings, without LEVEL and PAN.
+    // Factory voices come from VoicePresets::factory(); your own are .wdvoice files in getVoiceFolder().
+    void applyVoice (int pad, const Kits::Voice&, const juce::String& name);
+    Kits::Voice captureVoice (int pad) const;
+    static juce::File getVoiceFolder();
+    static constexpr const char* voiceFileExtension = ".wdvoice";
+    struct VoiceFile { juce::File file; juce::String name; };
+    static std::vector<VoiceFile> listUserVoices();
+    bool saveUserVoice (int pad, const juce::String& name);          // overwrites a voice of the same name
+    bool loadUserVoice (int pad, const juce::File&);
+    static bool userVoiceExists (const juce::String& name);
+    std::array<juce::String, PadMap::numPads> voicePresetName;        // last voice loaded per pad (display only)
 
     // Editor state saved with the session (message thread only).
     int   uiView  = 1;       // 0 = rack view, 1 = pad view, 2 = seq view, 3 = woggle view

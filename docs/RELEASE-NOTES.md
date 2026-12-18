@@ -2,6 +2,17 @@
 unmodified Mutable Instruments Braids, Plaits and Peaks code, with a Woggle Bug and two LFOs to modulate every
 engine control. VST3 + Standalone, Windows + Linux. Free and open source (AGPL-3.0-or-later).
 
+## 1.1.0 - voice presets
+- **Voice presets**: save and load a single pad's sound (engine, every control and its CV routings) without touching
+  the rest of the kit. Loading keeps the pad's LEVEL and PAN. Open the menu with **VOICE PRESETS** in PAD VIEW, by
+  clicking a strip's name in RACK VIEW, or from **Voice presets...** in a pad's right-click menu.
+- **254 factory voices**: every pad of every factory kit, sorted into KICKS, SNARES, CLAPS, SIDE STICKS, TOMS, HATS
+  and CYMBALS.
+- **Your voices** are `.wdvoice` files in the Voices folder (save, delete, open folder). PAD VIEW shows the voice
+  last loaded on the pad.
+- **Browser edition** at https://lexlongcoding.github.io/woggledrum/ (same engines, compiled to WebAssembly), with
+  voice presets kept in the browser and `.wdvoice` / `.wdpatch` export and import shared with the plugin.
+
 ## 1.0.0 - first release
 - **16 assignable pads** laid out like Groove Agent / the General MIDI drum map (pad 1 = note 36 / C1). Each pad
   plays any of **17 engines**: Braids BELL, DRUM, KICK, CYMB, SNAR; Plaits Granular, Noise, Particle, String,

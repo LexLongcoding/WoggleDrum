@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "Widgets.h"
+#include "../PatchManager.h"
 
 using namespace Theme;
 
@@ -95,6 +96,123 @@ void showEngineMenu (UiContext& ctx, int pad, juce::Component* target, std::func
                      {
                          if (r < engineMenuBase) return;
                          applyEngineChoice (ctx, pad, r - engineMenuBase);
+                         if (after) after();
+                     });
+}
+
+//==============================================================================
+namespace
+{
+    void saveVoiceDialog (UiContext& ctx, int pad, std::function<void()> after)
+    {
+        auto* w = new juce::AlertWindow ("SAVE VOICE", "Name for this " + padTitle (pad) + " voice:", juce::MessageBoxIconType::NoIcon);
+        const auto current = ctx.proc.voicePresetName[static_cast<size_t> (pad)];
+        w->addTextEditor ("name", current.isNotEmpty() && ! current.contains ("//") ? current : "MY " + padTitle (pad));
+        w->addButton ("SAVE", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([&ctx, pad, w, after] (int result)
+        {
+            if (result != 1) return;
+            const auto name = PatchManager::sanitiseName (w->getTextEditorContents ("name"));
+            if (name.isEmpty()) { if (ctx.setLcd) ctx.setLcd ("THE NAME CAN'T BE EMPTY", magenta); return; }
+            auto save = [&ctx, pad, name, after]
+            {
+                const bool ok = ctx.proc.saveUserVoice (pad, name);
+                if (ctx.setLcd) ctx.setLcd (ok ? "VOICE SAVED: " + name : juce::String ("COULDN'T SAVE - CHECK THE VOICE FOLDER"), ok ? violet : magenta);
+                if (after) after();
+            };
+            if (SynthProcessor::userVoiceExists (name))
+                juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                                  .withTitle ("REPLACE VOICE?").withMessage ("A voice called \"" + name + "\" already exists. Replace it?")
+                                                  .withButton ("REPLACE").withButton ("CANCEL"),
+                                              [save] (int r) { if (r == 1) save(); });
+            else
+                save();
+        }), true);
+    }
+}
+
+void showVoiceMenu (UiContext& ctx, int pad, juce::Component* target, std::function<void()> after)
+{
+    enum { saveId = 1, folderId = 2, userBase = 100, deleteBase = 3000, factoryBase = 10000 };
+    const auto current = ctx.proc.voicePresetName[static_cast<size_t> (pad)];
+    const auto users = SynthProcessor::listUserVoices();
+    const auto& factory = VoicePresets::factory();
+
+    juce::PopupMenu m;
+    m.addSectionHeader (padTitle (pad) + "  //  VOICE PRESETS");
+    m.addItem (saveId, "Save this voice as...");
+    m.addSeparator();
+    m.addSectionHeader ("YOUR VOICES");
+    if (users.empty())
+        m.addItem (-1, "(none yet - use Save this voice as...)", false);
+    for (int i = 0; i < static_cast<int> (users.size()); ++i)
+        m.addItem (userBase + i, users[static_cast<size_t> (i)].name, true, users[static_cast<size_t> (i)].name == current);
+    m.addSectionHeader ("FACTORY VOICES");
+    const juce::String home (VoicePresets::categoryForPad (pad));
+    for (const char* cat : VoicePresets::categories)
+    {
+        juce::PopupMenu sub;
+        bool any = false;
+        for (int i = 0; i < static_cast<int> (factory.size()); ++i)
+            if (factory[static_cast<size_t> (i)].category == cat)
+            {
+                const juce::String n (factory[static_cast<size_t> (i)].name);
+                const auto& e = Engines::get (Engines::indexOf (factory[static_cast<size_t> (i)].voice.engine.c_str()));
+                sub.addItem (factoryBase + i, n + "   (" + Engines::familyName (e.family) + " " + e.shortName + ")", true, n == current);
+                any = true;
+            }
+        if (any) m.addSubMenu (juce::String (cat) + (home == cat ? "  *" : ""), sub);
+    }
+    m.addSeparator();
+    if (! users.empty())
+    {
+        juce::PopupMenu del;
+        for (int i = 0; i < static_cast<int> (users.size()); ++i)
+            del.addItem (deleteBase + i, users[static_cast<size_t> (i)].name);
+        m.addSubMenu ("Delete one of your voices", del);
+    }
+    m.addItem (folderId, "Open voice folder");
+
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target),
+                     [&ctx, pad, users, after] (int r)
+                     {
+                         if (r <= 0) return;
+                         if (r == saveId) { saveVoiceDialog (ctx, pad, after); return; }
+                         if (r == folderId)
+                         {
+                             const auto folder = SynthProcessor::getVoiceFolder();
+                             folder.createDirectory();
+                             folder.startAsProcess();
+                             return;
+                         }
+                         if (r >= factoryBase)
+                         {
+                             const auto& pr = VoicePresets::factory()[static_cast<size_t> (r - factoryBase)];
+                             ctx.proc.applyVoice (pad, pr.voice, pr.name);
+                             if (ctx.setLcd) ctx.setLcd (padTitle (pad) + " <- " + juce::String (pr.name), ctx.proc.padColour (pad));
+                         }
+                         else if (r >= deleteBase)
+                         {
+                             const auto f = users[static_cast<size_t> (r - deleteBase)];
+                             juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::WarningIcon)
+                                                               .withTitle ("DELETE VOICE?").withMessage ("Delete your voice \"" + f.name + "\"?")
+                                                               .withButton ("DELETE").withButton ("CANCEL"),
+                                                           [&ctx, f] (int ok) { if (ok == 1 && f.file.deleteFile() && ctx.setLcd) ctx.setLcd ("DELETED: " + f.name, violet); });
+                             return;
+                         }
+                         else if (r >= userBase)
+                         {
+                             const auto& f = users[static_cast<size_t> (r - userBase)];
+                             if (! ctx.proc.loadUserVoice (pad, f.file))
+                             {
+                                 if (ctx.setLcd) ctx.setLcd ("COULDN'T READ THAT VOICE FILE", magenta);
+                                 return;
+                             }
+                             if (ctx.setLcd) ctx.setLcd (padTitle (pad) + " <- " + f.name, ctx.proc.padColour (pad));
+                         }
+                         ctx.proc.auditionPad (pad);
+                         if (ctx.engineChanged) ctx.engineChanged (pad);
                          if (after) after();
                      });
 }
@@ -404,12 +522,14 @@ void PadControl::mouseDown (const juce::MouseEvent& e)
         m.addSectionHeader (padTitle (pad) + "  //  ENGINE");
         addEngineItems (m, ctx.proc.getPadEngine (pad));
         m.addSeparator();
+        m.addItem (2, "Voice presets...");
         m.addItem (1, "Clear MIDI notes for this pad");
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                          [safe = juce::Component::SafePointer<PadControl> (this)] (int r)
                          {
                              if (safe == nullptr) return;
                              if (r == 1) safe->ctx.proc.noteMap.clearPad (safe->pad);
+                             if (r == 2) showVoiceMenu (safe->ctx, safe->pad, safe.getComponent());
                              if (r >= engineMenuBase) applyEngineChoice (safe->ctx, safe->pad, r - engineMenuBase);
                          });
         return;
@@ -567,6 +687,11 @@ void VoiceStrip::tick()
     for (auto& k : knobs) k->tick();
 }
 
+juce::Rectangle<int> VoiceStrip::titleArea() const
+{
+    return getLocalBounds().withTrimmedTop (7).withHeight (19).reduced (6, 0);
+}
+
 juce::Rectangle<int> VoiceStrip::engineArea() const
 {
     return getLocalBounds().withTrimmedTop (26).withHeight (18).reduced (6, 0);
@@ -577,9 +702,14 @@ void VoiceStrip::paint (juce::Graphics& g)
     const auto accent = ctx.proc.padColour (padIndex);
     drawPanel (g, getLocalBounds().toFloat(), accent);
 
-    g.setColour (text);
+    if (titleHover)
+    {
+        g.setColour (accent.withAlpha (0.15f));
+        g.fillRoundedRectangle (titleArea().toFloat(), 3.0f);
+    }
+    g.setColour (titleHover ? accent.brighter (0.3f) : text);
     g.setFont (display (11.0f));
-    g.drawFittedText (padTitle (padIndex), getLocalBounds().withTrimmedTop (9).withHeight (16).reduced (6, 0), juce::Justification::centred, 1, 0.7f);
+    g.drawFittedText (padTitle (padIndex), titleArea().withTrimmedTop (2), juce::Justification::centred, 1, 0.7f);
 
     auto ea = engineArea();
     g.setColour (accent.withAlpha (hover ? 0.25f : 0.12f));
@@ -597,6 +727,11 @@ void VoiceStrip::paint (juce::Graphics& g)
 
 void VoiceStrip::mouseDown (const juce::MouseEvent& e)
 {
+    if (titleArea().contains (e.getPosition()))
+    {
+        showVoiceMenu (ctx, padIndex, this, [safe = juce::Component::SafePointer<VoiceStrip> (this)] { if (safe != nullptr) safe->build(); });
+        return;
+    }
     if (engineArea().contains (e.getPosition()))
         showEngineMenu (ctx, padIndex, this, [safe = juce::Component::SafePointer<VoiceStrip> (this)]
                         { if (safe != nullptr) safe->build(); });
@@ -604,13 +739,19 @@ void VoiceStrip::mouseDown (const juce::MouseEvent& e)
 
 void VoiceStrip::mouseMove (const juce::MouseEvent& e)
 {
-    const bool h = engineArea().contains (e.getPosition());
-    if (h != hover) { hover = h; setMouseCursor (h ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); repaint (engineArea()); }
+    const bool h = engineArea().contains (e.getPosition()), t = titleArea().contains (e.getPosition());
+    if (h != hover || t != titleHover)
+    {
+        hover = h; titleHover = t;
+        setMouseCursor (h || t ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        setTooltip (t ? "Voice presets: load or save this pad's sound" : (h ? "Engine" : ""));
+        repaint (getLocalBounds().withHeight (48));
+    }
 }
 
 void VoiceStrip::mouseExit (const juce::MouseEvent&)
 {
-    if (hover) { hover = false; repaint (engineArea()); }
+    if (hover || titleHover) { hover = titleHover = false; repaint (getLocalBounds().withHeight (48)); }
 }
 
 void VoiceStrip::resized()

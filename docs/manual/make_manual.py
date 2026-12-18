@@ -164,7 +164,7 @@ st.append(PageBreak())
 st.append(P("Contents", "h1"))
 for line in ["1  Welcome", "2  Installing", "3  First sounds in five minutes", "4  The editor", "5  Pads and engines",
              "6  The engines and their controls", "7  The Woggle Bug and the LFOs", "8  CV: modulating any control",
-             "9  Rack view", "10  The sequencer (SEQ VIEW)", "11  Kits and patches", "12  Pads, keyboards and MIDI learn",
+             "9  Rack view", "10  The sequencer (SEQ VIEW)", "11  Kits, patches and voices", "12  Pads, keyboards and MIDI learn",
              "13  Outputs, CPU and tips", "14  Credits and licence"]:
     st.append(P(line, "toc"))
 st.append(PageBreak())
@@ -418,7 +418,7 @@ st += bullets([
 
 # ---- 11 kits ----------------------------------------------------------------------------------------------
 st.append(PageBreak())
-st.append(P("11  Kits and patches", "h1"))
+st.append(P("11  Kits, patches and voices", "h1"))
 st.append(P("A patch stores every sound setting: each pad's engine and controls, every CV routing, the Woggle Bug and LFO "
             "settings, and the output level. Click the LCD for the patch menu (or step with the arrows). <b>Save</b> overwrites "
             "your current patch, <b>Save As...</b> makes a new one, and you can delete it or open the patch folder. User patches "
@@ -429,6 +429,21 @@ st.append(P("Every factory kit's pads are level-matched (each drum type at a set
 rows = [["KIT", "CHARACTER"], ["INIT", "The Groove Agent / General MIDI kit: every pad sounds like its GM drum (the defaults)."]]
 rows += [[n, d] for n, d in KITS]
 st.append(table(rows, [1.6 * inch, 5.3 * inch]))
+
+st.append(P("Voice presets: one pad at a time", "h2"))
+st.append(P("A <b>voice</b> is one pad's sound: its engine, every control and every CV routing on that pad. Loading a voice "
+            "changes only that pad and keeps its <b>LEVEL</b> and <b>PAN</b>, so your mix stays as it is. Open the voice menu "
+            "with the <b>VOICE PRESETS</b> button in PAD VIEW, by clicking a strip's name in RACK VIEW, or from "
+            "<b>Voice presets...</b> in a pad's right-click menu."))
+st.extend(bullets([
+    "<b>Factory voices</b>: every pad of every factory kit (254 voices), sorted into KICKS, SNARES, CLAPS, SIDE STICKS, TOMS, "
+    "HATS and CYMBALS and named after their kit (WOGGLE MACHINE // SNARE). The category for the pad you are editing is marked.",
+    "<b>Save voice as...</b> stores the pad's voice under a name of your own; it then appears under YOUR VOICES. Your voices are "
+    "small " + mono(".wdvoice") + " files in the Voices folder next to your patches (the menu can open it), so you can copy "
+    "them between computers. <b>Delete</b> removes one.",
+    "PAD VIEW shows the name of the voice last loaded on the pad (VOICE ...). Any pad can load any voice: a kick voice on a tom pad is fine.",
+    "The browser edition keeps your voices in the browser and exports and imports the same " + mono(".wdvoice") + " files.",
+]))
 
 # ---- 12 MIDI ----------------------------------------------------------------------------------------------
 st.append(PageBreak())

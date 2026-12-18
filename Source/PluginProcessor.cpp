@@ -559,6 +559,116 @@ juce::Colour SynthProcessor::padColour (int pad) const
     return juce::Colours::white;
 }
 
+//==============================================================================
+// Voice presets
+void SynthProcessor::applyVoice (int pad, const Kits::Voice& v, const juce::String& name)
+{
+    if (pad < 0 || pad >= PadMap::numPads) return;
+    auto set = [this] (int index, float value)
+    {
+        if (index < 0) return;
+        const auto& spec = Params::specs[static_cast<size_t> (index)];
+        if (auto* p = paramList[static_cast<size_t> (index)])
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (spec.min, spec.max, value)));
+            p->endChangeGesture();
+        }
+    };
+    const auto& pps = Params::padParams();
+    for (int slot = 0; slot < Params::numPadSlots; ++slot)
+    {
+        if (slot == Params::Level || slot == Params::Pan) continue;   // your mix stays
+        const auto& pp = pps[static_cast<size_t> (slot)];
+        set (Params::padParamIndex (pad, slot), Kits::valueIn (v, pp.suffix, pp.def));
+        if (pp.modulatable)
+        {
+            set (Params::cvSourceIndex (pad, slot), Kits::valueIn (v, std::string (pp.suffix) + "_cvs", 0.0f));
+            set (Params::cvDepthIndex (pad, slot), Kits::valueIn (v, std::string (pp.suffix) + "_cvd", 0.5f));
+        }
+    }
+    voicePresetName[static_cast<size_t> (pad)] = name;
+}
+
+Kits::Voice SynthProcessor::captureVoice (int pad) const
+{
+    Kits::Voice v;
+    v.engine = Engines::get (getPadEngine (pad)).name;
+    const auto& pps = Params::padParams();
+    auto value = [this] (int index) { return raw[static_cast<size_t> (index)]->load(); };
+    for (int slot = 1; slot < Params::numPadSlots; ++slot)
+    {
+        if (slot == Params::Level || slot == Params::Pan) continue;
+        const auto& pp = pps[static_cast<size_t> (slot)];
+        v.values.emplace_back (pp.suffix, value (Params::padParamIndex (pad, slot)));
+        if (pp.modulatable)
+        {
+            v.values.emplace_back (std::string (pp.suffix) + "_cvs", value (Params::cvSourceIndex (pad, slot)));
+            v.values.emplace_back (std::string (pp.suffix) + "_cvd", value (Params::cvDepthIndex (pad, slot)));
+        }
+    }
+    return v;
+}
+
+juce::File SynthProcessor::getVoiceFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+               .getChildFile (Product::folderName).getChildFile ("Voices");
+}
+
+std::vector<SynthProcessor::VoiceFile> SynthProcessor::listUserVoices()
+{
+    std::vector<VoiceFile> out;
+    auto files = getVoiceFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + voiceFileExtension);
+    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
+               { return a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension()) < 0; });
+    for (const auto& f : files)
+        out.push_back ({ f, f.getFileNameWithoutExtension().toUpperCase() });
+    return out;
+}
+
+bool SynthProcessor::userVoiceExists (const juce::String& name)
+{
+    return getVoiceFolder().getChildFile (PatchManager::sanitiseName (name) + voiceFileExtension).existsAsFile();
+}
+
+bool SynthProcessor::saveUserVoice (int pad, const juce::String& rawName)
+{
+    const auto name = PatchManager::sanitiseName (rawName);
+    if (name.isEmpty() || pad < 0 || pad >= PadMap::numPads) return false;
+    const auto v = captureVoice (pad);
+    juce::XmlElement xml ("WoggleDrumVoice");
+    xml.setAttribute ("name", name);
+    xml.setAttribute ("version", 1);
+    xml.setAttribute ("engine", juce::String (v.engine));
+    for (const auto& [suffix, value] : v.values)
+    {
+        auto* p = xml.createNewChildElement ("Param");
+        p->setAttribute ("id", juce::String (suffix));
+        p->setAttribute ("value", static_cast<double> (value));
+    }
+    const auto folder = getVoiceFolder();
+    if (! folder.createDirectory() || ! xml.writeTo (folder.getChildFile (name + voiceFileExtension)))
+        return false;
+    voicePresetName[static_cast<size_t> (pad)] = name;
+    return true;
+}
+
+bool SynthProcessor::loadUserVoice (int pad, const juce::File& file)
+{
+    auto xml = juce::XmlDocument::parse (file);
+    if (xml == nullptr || ! xml->hasTagName ("WoggleDrumVoice"))
+        return false;
+    Kits::Voice v;
+    v.engine = xml->getStringAttribute ("engine").toStdString();
+    if (Engines::indexOf (v.engine.c_str()) < 0)
+        return false;
+    for (auto* p : xml->getChildWithTagNameIterator ("Param"))
+        v.values.emplace_back (p->getStringAttribute ("id").toStdString(), static_cast<float> (p->getDoubleAttribute ("value")));
+    applyVoice (pad, v, xml->getStringAttribute ("name", file.getFileNameWithoutExtension()).toUpperCase());
+    return true;
+}
+
 int SynthProcessor::slotForNote (int note) const noexcept
 {
     if (note < 0)

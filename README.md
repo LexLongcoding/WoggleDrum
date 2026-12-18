@@ -1,6 +1,8 @@
 # Woggle Drum
 Braids // Plaits // Peaks + Woggle Bug
 
+**Try it in your browser:** https://lexlongcoding.github.io/woggledrum/
+
 A 16-pad drum synthesizer (JUCE, VST3 + Standalone) whose sounds are the **original Mutable Instruments
 code**: Braids' percussion shapes, Plaits' noise and percussion bank, and Peaks' drum generators, all compiled
 unmodified. A **Woggle Bug** random voltage generator and two LFOs can modulate any engine control.
@@ -42,7 +44,8 @@ Free and open source; see [License](#license).
 - **Sequencer** (SEQ VIEW): 16 patterns x 16 tracks x 32 steps (2 bars), **a separate length (1-32) for each track
   (polymeter)**, velocity, probability, rolls, nudge, swing, song mode, REC. It follows the DAW or runs on its
   own clock.
-- **Patches**: INIT + 15 factory kits; save your own (`.wdpatch`). **MIDI learn** for pads and knobs. Pad
+- **Patches**: INIT + 15 factory kits; save your own (`.wdpatch`). **Voice presets**: save and load one pad's
+  sound (`.wdvoice`) without touching the rest of the kit or its level and pan; 254 factory voices from the kits. **MIDI learn** for pads and knobs. Pad
   layouts. **Multi-out**: one stereo output per pad.
 
 | Pad | Note | Name | Default engine |

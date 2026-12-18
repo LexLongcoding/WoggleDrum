@@ -41,6 +41,9 @@ constexpr int engineMenuBase = 5000;
 void addEngineItems (juce::PopupMenu&, int currentEngine);
 void applyEngineChoice (UiContext&, int pad, int engine);
 
+// The voice-preset menu for a pad: save the pad's voice, your voices, the factory voices by drum type.
+void showVoiceMenu (UiContext&, int pad, juce::Component* target, std::function<void()> afterChange = {});
+
 //==============================================================================
 // A parameter knob with its label underneath. Right-click: MIDI CC learn, CV source and depth.
 // With a CV row (pad view), the knob also shows its CV: a chip with the source (click to choose) and a small
@@ -149,7 +152,7 @@ private:
 
 //==============================================================================
 // One voice column of the rack view: pad name, engine (click to change), the engine's main knobs, trigger pad.
-class VoiceStrip : public juce::Component
+class VoiceStrip : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     VoiceStrip (UiContext&, int pad);
@@ -169,10 +172,11 @@ public:
 private:
     void build();
     juce::Rectangle<int> engineArea() const;
+    juce::Rectangle<int> titleArea() const;
     UiContext& ctx;
     const int padIndex;
     int engine = -1;
-    bool hover = false;
+    bool hover = false, titleHover = false;
     std::vector<std::unique_ptr<Knob>> knobs;
     std::unique_ptr<StripPad> padButton;
 };

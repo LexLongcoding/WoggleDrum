@@ -111,6 +111,9 @@ PadView::PadView (UiContext& c) : ctx (c)
             applyEngineChoice (ctx, selected, e);
     };
     addAndMakeVisible (engineBox);
+    voiceButton.setTooltip ("Load a factory voice or one of yours into this pad, or save this pad's voice");
+    voiceButton.onClick = [this] { showVoiceMenu (ctx, selected, &voiceButton, [safe = juce::Component::SafePointer<PadView> (this)] { if (safe != nullptr) safe->rebuild(); }); };
+    addAndMakeVisible (voiceButton);
     selectPad (PadMap::Kick);
     refreshNotes();
 }
@@ -168,8 +171,13 @@ void PadView::paint (juce::Graphics& g)
     const auto& info = Engines::get (shownEngine);
     g.setColour (dim);
     g.setFont (mono (11.5f));
-    g.drawFittedText (info.description, voiceArea.reduced (24, 0).withTrimmedTop (60).withHeight (28).withTrimmedLeft (290),
+    g.drawFittedText (info.description, voiceArea.reduced (24, 0).withTrimmedTop (62).withHeight (28).withTrimmedLeft (430),
                       juce::Justification::centredLeft, 2, 0.8f);
+    shownVoice = ctx.proc.voicePresetName[static_cast<size_t> (selected)];
+    g.setColour (lavender.withAlpha (0.8f));
+    g.setFont (mono (11.0f));
+    g.drawText (shownVoice.isNotEmpty() ? "VOICE  " + shownVoice : juce::String ("VOICE  --"),
+                voiceArea.reduced (24, 0).withTrimmedTop (48).withHeight (14), juce::Justification::centredLeft);
 }
 
 void PadView::resized()
@@ -199,14 +207,15 @@ void PadView::resized()
 
     r.removeFromLeft (20);
     voiceArea = r.withTrimmedTop (5);
-    engineBox.setBounds (voiceArea.getX() + 24, voiceArea.getY() + 62, 250, 28);
+    engineBox.setBounds (voiceArea.getX() + 24, voiceArea.getY() + 66, 250, 28);
+    voiceButton.setBounds (engineBox.getRight() + 10, engineBox.getY(), 140, 28);
     layoutVoiceKnobs();
 }
 
 void PadView::layoutVoiceKnobs()
 {
     if (voiceArea.isEmpty()) return;
-    auto r = voiceArea.reduced (18, 0).withTrimmedTop (104).withTrimmedBottom (12);
+    auto r = voiceArea.reduced (18, 0).withTrimmedTop (108).withTrimmedBottom (12);
     const int cols = 5;
     const int rows = juce::jmax (3, (static_cast<int> (voiceKnobs.size()) + cols - 1) / cols);
     const int cw = r.getWidth() / cols;
@@ -241,6 +250,8 @@ void PadView::tick()
 {
     if (ctx.proc.getPadEngine (selected) != shownEngine)
         rebuild();
+    else if (ctx.proc.voicePresetName[static_cast<size_t> (selected)] != shownVoice)
+        repaint (voiceArea.withHeight (70));
     for (auto& t : tiles)
     {
         t->decayFlash();
