@@ -229,6 +229,8 @@ int main (int argc, char** argv)
         if (p.patches.getEntries()[(size_t) k].name == "WOGGLE MACHINE") p.patches.load (k);
     editor->selectPad (PadMap::Snare);
     p.voicePresetName[PadMap::Snare] = "WOGGLE MACHINE // SNARE";
+    p.setPadTrigger (PadMap::Snare, Mod::TrigClock);       // TRIG: shown in the pad panel, the tiles and the routings
+    p.setPadTrigger (PadMap::ClosedHat, Mod::TrigBurst);
     const char* names[] = { "view_rack.png", "view_pad.png", "view_seq.png", "view_woggle.png" };
     for (int v = 0; v < 4; ++v)
     {

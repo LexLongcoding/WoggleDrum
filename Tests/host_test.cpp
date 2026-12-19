@@ -34,6 +34,28 @@ int main (int argc, char** argv)
             for (int i = 0; i < 50; ++i) { instance->processBlock (buf, midi); midi.clear(); }
             std::printf ("round %d: %s, %d outputs, latency %d, played\n", round + 1, instance->getName().toRawUTF8(),
                          instance->getTotalNumOutputChannels(), instance->getLatencySamples());
+
+            // TRIG: with KICK's trigger on WB CLOCK the pad plays by itself - no MIDI, transport stopped
+            if (round == 0)
+            {
+                auto peakOf = [&] (int blocks)
+                {
+                    float peak = 0.0f;
+                    for (int i = 0; i < blocks; ++i) { instance->processBlock (buf, midi); peak = juce::jmax (peak, buf.getMagnitude (0, 512)); }   // any output: enableAllBuses() puts each pad on its own
+                    return peak;
+                };
+                juce::AudioProcessorParameter* trig = nullptr;
+                for (auto* p : instance->getParameters())
+                    if (p->getName (64) == "Kick Trigger Source") trig = p;
+                if (trig == nullptr) { std::printf ("FAIL: no Kick Trigger Source parameter\n"); return 1; }
+                peakOf (400);                                   // let the test hits ring out
+                const float quiet = peakOf (100);
+                trig->setValueNotifyingHost (0.25f);                // normalised 1 of 0..4: WB CLOCK
+                const float loud = peakOf (200);                // ~2 s: the clock ticks several times
+                trig->setValueNotifyingHost (0.0f);
+                std::printf ("TRIG WB CLOCK: peak %.4f with no MIDI (was %.4f)\n", loud, quiet);
+                if (! (loud > 0.05f && quiet < 0.01f)) { std::printf ("FAIL: TRIG didn't play the pad\n"); return 1; }
+            }
             std::fflush (stdout);
             instance->releaseResources();
             instance.reset();

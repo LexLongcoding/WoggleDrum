@@ -145,7 +145,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SynthProcessor::createLayout
             range.setSkewForCentre (s.centre);
         if (isStepped (s.unit))
             range.interval = 1.0f;
-        layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { s.id, 1 }, s.name,
+        layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { s.id, s.version }, s.name,
                                                                  range, s.def, attributesFor (s)));
     }
 
@@ -548,6 +548,24 @@ void SynthProcessor::setPadEngine (int pad, int engine)
     }
 }
 
+int SynthProcessor::getPadTrigger (int pad) const
+{
+    if (pad < 0 || pad >= PadMap::numPads) return Mod::TrigOff;
+    return juce::jlimit (0, Mod::numTriggers - 1,
+                         juce::roundToInt (raw[static_cast<size_t> (slotIx[static_cast<size_t> (pad)][Params::Trig].value)]->load()));
+}
+
+void SynthProcessor::setPadTrigger (int pad, int trigger)
+{
+    if (pad < 0 || pad >= PadMap::numPads) return;
+    if (auto* p = paramList[static_cast<size_t> (slotIx[static_cast<size_t> (pad)][Params::Trig].value)])
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 (static_cast<float> (juce::jlimit (0, Mod::numTriggers - 1, trigger))));
+        p->endChangeGesture();
+    }
+}
+
 juce::Colour SynthProcessor::padColour (int pad) const
 {
     switch (Engines::get (getPadEngine (pad)).family)
@@ -578,7 +596,7 @@ void SynthProcessor::applyVoice (int pad, const Kits::Voice& v, const juce::Stri
     const auto& pps = Params::padParams();
     for (int slot = 0; slot < Params::numPadSlots; ++slot)
     {
-        if (slot == Params::Level || slot == Params::Pan) continue;   // your mix stays
+        if (slot == Params::Level || slot == Params::Pan || slot == Params::Trig) continue;   // your mix (and triggering) stays
         const auto& pp = pps[static_cast<size_t> (slot)];
         set (Params::padParamIndex (pad, slot), Kits::valueIn (v, pp.suffix, pp.def));
         if (pp.modulatable)
@@ -598,7 +616,7 @@ Kits::Voice SynthProcessor::captureVoice (int pad) const
     auto value = [this] (int index) { return raw[static_cast<size_t> (index)]->load(); };
     for (int slot = 1; slot < Params::numPadSlots; ++slot)
     {
-        if (slot == Params::Level || slot == Params::Pan) continue;
+        if (slot == Params::Level || slot == Params::Pan || slot == Params::Trig) continue;
         const auto& pp = pps[static_cast<size_t> (slot)];
         v.values.emplace_back (pp.suffix, value (Params::padParamIndex (pad, slot)));
         if (pp.modulatable)
@@ -722,6 +740,10 @@ void SynthProcessor::renderPads (int start, int end) noexcept
     {
         const int n = juce::jmin (controlBlock, end - pos);
         mod.advance (modTiming, pos, n);
+        // TRIG: pads played by a gate source (Woggle Bug CLOCK / BURST, an LFO cycle), on their own
+        for (int p = 0; p < PadMap::numPads; ++p)
+            if (const int trig = juce::roundToInt (pv (slotIx[static_cast<size_t> (p)][Params::Trig].value)); trig > 0 && mod.fired (trig))
+                triggerPad (p, trigVelocity);
         for (int p = 0; p < PadMap::numPads; ++p)
         {
             const auto ps = static_cast<size_t> (p);

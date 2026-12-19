@@ -66,6 +66,10 @@ private:
     std::vector<std::unique_ptr<ModScope>> scopes;
     juce::ComboBox engineBox;
     juce::TextButton voiceButton { "VOICE PRESETS" };
+    std::unique_ptr<ParamChoice> trigBox;   // TRIG: the selected pad's own gate source
+    void colourTrigBox();
+    juce::Rectangle<int> trigLabelArea() const;
+    int shownTrigger = -1;
     juce::String shownVoice;
     juce::Rectangle<int> voiceArea, modArea;
     int selected = 0, shownEngine = -1;

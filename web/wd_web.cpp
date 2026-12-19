@@ -188,6 +188,9 @@ namespace
         {
             const int n = std::min (kControlBlock, end - pos);
             mod->advance (modTiming, pos, n);
+            for (int p = 0; p < PadMap::numPads; ++p)   // TRIG: pads played by a gate source, on their own
+                if (const int trig = static_cast<int> (std::lround (pv (slotIx[static_cast<size_t> (p)][Params::Trig].value))); trig > 0 && mod->fired (trig))
+                    triggerPad (p, 0.85f);
             for (int p = 0; p < PadMap::numPads; ++p)
             {
                 const auto ps = static_cast<size_t> (p);

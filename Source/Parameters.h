@@ -35,6 +35,7 @@ namespace Params
         int slot = -1;       // pad parameters: index into padParams
         int cvOf = -1;       // CV source / depth: index (in specs) of the parameter it modulates
         bool cvDepth = false;
+        int version = 1;     // JUCE ParameterID version hint: parameters added after 1.1.0 have 2
     };
 
     // The per-pad parameter set (in display order).
@@ -49,6 +50,7 @@ namespace Params
         bool modulatable;
         const char* const* choices = nullptr;
         int numChoices = 0;
+        int version = 1;
     };
 
     // index of each pad parameter in padParams
@@ -58,6 +60,7 @@ namespace Params
         BPitch, BTimbre, BColor, BAttack, BDecay, BAdFm, BAdTimbre, BAdColor, BAdVca, BBits, BRate, BSign, BDrift,
         PNote, PHarm, PTimbre, PMorph, PFm, PTimbreMod, PMorphMod, PDecay, PColour, POut,
         K1, K2, K3, K4,
+        Trig,                // TRIG: a gate source that plays the pad by itself (Mod::Trigger), not a knob
         numPadSlots
     };
 

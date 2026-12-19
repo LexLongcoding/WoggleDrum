@@ -41,6 +41,13 @@ constexpr int engineMenuBase = 5000;
 void addEngineItems (juce::PopupMenu&, int currentEngine);
 void applyEngineChoice (UiContext&, int pad, int engine);
 
+// TRIG: a pad's own gate source (Woggle Bug CLOCK / BURST, LFO 1 / 2). Items for a pad's right-click menu
+// (ids triggerMenuBase + Mod::Trigger), the colour of a source, and assigning one (with an LCD message).
+constexpr int triggerMenuBase = 6000;
+void addTriggerItems (juce::PopupMenu&, int currentTrigger);
+void applyTriggerChoice (UiContext&, int pad, int trigger);
+juce::Colour triggerColour (int trigger);
+
 // The voice-preset menu for a pad: save the pad's voice, your voices, the factory voices by drum type.
 void showVoiceMenu (UiContext&, int pad, juce::Component* target, std::function<void()> afterChange = {});
 
@@ -122,6 +129,8 @@ protected:
     const bool implemented;
     juce::String noteText;
     float flashLevel = 0.0f;
+    int shownTrigger = 0;
+    void drawTriggerTag (juce::Graphics&, juce::Rectangle<int> area, juce::Justification) const;
 };
 
 // The trigger button at the bottom of a rack-view voice strip.

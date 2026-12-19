@@ -148,6 +148,8 @@ public:
     int  getPadEngine (int pad) const;                              // the pad's assigned engine (Engines::all index)
     void setPadEngine (int pad, int engine);                        // message thread: assign (host-notified)
     juce::Colour padColour (int pad) const;                         // by module: Braids / Plaits / Peaks
+    int  getPadTrigger (int pad) const;                             // the pad's TRIG source (Mod::Trigger)
+    void setPadTrigger (int pad, int trigger);                      // message thread (host-notified)
     float getModulatedValue (int pad, int slot) const               // 0-1 (normalised), as last played, -1 if none
     {
         return modView[static_cast<size_t> (pad)][static_cast<size_t> (slot)].load (std::memory_order_relaxed);
@@ -246,6 +248,7 @@ private:
     Mod::Engine mod;
     Mod::Timing modTiming;
     static constexpr int controlBlock = 32;   // modulation / control rate: every 32 samples at most
+    static constexpr float trigVelocity = 0.85f;   // hits from a pad's TRIG source (as an editor click)
 
     // per-pad render buffers (stereo) and the room send
     std::array<std::vector<float>, PadMap::numPads * 2> padBuf;
