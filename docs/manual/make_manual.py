@@ -256,9 +256,9 @@ st.append(table([["PAD", "NOTE", "NAME", "DEFAULT ENGINE (INIT)"],
                  ["3", "38 D1", "Snare", "Plaits Snare"], ["4", "39 D#1", "Hand Clap", "Plaits Particle"],
                  ["5", "40 E1", "Snare 2", "Peaks SD"], ["6", "41 F1", "Low Floor Tom", "Peaks BD"],
                  ["7", "42 F#1", "Closed Hat", "Plaits Hi-Hat"], ["8", "43 G1", "High Floor Tom", "Plaits Bass Drum"],
-                 ["9", "44 G#1", "Pedal Hat", "Braids CYMB (AD>VCA)"], ["10", "45 A1", "Low Tom", "Braids KICK"],
+                 ["9", "44 G#1", "Pedal Hat", "Braids CYMB"], ["10", "45 A1", "Low Tom", "Braids KICK"],
                  ["11", "46 A#1", "Open Hat", "Plaits Hi-Hat"], ["12", "47 B1", "Low-Mid Tom", "Braids KICK"],
-                 ["13", "48 C2", "Hi-Mid Tom", "Plaits Bass Drum (AUX)"], ["14", "49 C#2", "Crash", "Braids CYMB (AD>VCA)"],
+                 ["13", "48 C2", "Hi-Mid Tom", "Plaits Bass Drum (AUX)"], ["14", "49 C#2", "Crash", "Braids CYMB"],
                  ["15", "50 D2", "High Tom", "Plaits Modal"], ["16", "51 D#2", "Ride", "Plaits Hi-Hat (AUX)"]],
                 [0.5 * inch, 0.8 * inch, 1.7 * inch, 3.9 * inch]))
 st.append(P("Closed Hat and Pedal Hat choke the Open Hat (it fades out in about 30 ms), as in a GM kit.", "cap"))
@@ -293,8 +293,8 @@ st.append(table([["CONTROL", "WHAT IT DOES"],
                  ["PITCH", "Note, C0-C8 (fine steps between). On CYMB it also shortens the decay as it rises."],
                  ["AD ATK / AD DEC", "The internal AD envelope, 0-15 each, retriggered by every hit."],
                  ["AD>FM, AD>TIM, AD>COL", "How much the envelope raises the pitch, TIMBRE and COLOR (0-15)."],
-                 ["AD>VCA", "The envelope also shapes the level. Needed on <b>CYMB</b>, which otherwise rings on: "
-                  "the factory kits use it for hats and cymbals."],
+                 ["AD>VCA", "The envelope also shapes the level. <b>CYMB</b> always plays through it (a cymbal that never stops "
+                  "is no use on a drum pad), so the switch isn't shown there: set its length with AD DEC."],
                  ["BITS", "Output resolution, 2 to 16 bits (crunchy below 8)."],
                  ["RATE", "Sample-rate reduction, 4 kHz to 96 kHz (aliasing grit)."],
                  ["SIGN", "Braids' signature waveshaper (0-4): a gentle, per-pad unique non-linearity."],
@@ -489,7 +489,7 @@ st += bullets([
     "<b>CPU:</b> a pad only computes while it sounds. Plaits' Particle, Modal and String are the heaviest engines. A full kit with a "
     "busy pattern uses a few percent of one core.",
     "<b>Velocity</b> scales each hit's level. Plaits and Braids keep their own character; Peaks' drums respond to the level only.",
-    "<b>Long tails:</b> Plaits Modal / String ring by MORPH; Braids CYMB needs AD>VCA with AD DEC to stop.",
+    "<b>Long tails:</b> Plaits Modal / String ring by MORPH; Braids CYMB's length is AD DEC (it always plays through the AD envelope).",
     "<b>Tuned toms:</b> put Plaits Modal or Bass Drum on the tom pads and set FREQ to the notes of a scale (see MODAL GARDEN).",
 ])
 

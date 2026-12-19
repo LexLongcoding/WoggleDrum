@@ -244,6 +244,8 @@ namespace Params
         const auto& pp = padParams()[static_cast<size_t> (slot)];
         if (pp.family >= 0 && pp.family != static_cast<int> (info.family))
             return nullptr;
+        if (slot == BAdVca && info.family == Engines::Family::Braids && info.code == Engines::kBraidsCymbal)
+            return nullptr;   // CYMB always plays through its AD envelope (PadEngine::setSettings)
         switch (slot)
         {
             case BTimbre: return info.knob[0];

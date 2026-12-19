@@ -54,6 +54,25 @@ int main()
             check (finite && peak > 0.03f && peak2 > 0.03f && peak < 1.2f && peak2 < 1.2f, what, peak, peak2);
         }
 
+    // Braids CYMB with AD>VCA off (as on a pad switched over from another engine): one hit must still die away,
+    // not drone for ever
+    for (int e = 0; e < Engines::numEngines; ++e)
+    {
+        if (Engines::get (e).family != Engines::Family::Braids) continue;
+        auto pe = PadEngine::create (99u);
+        pe->prepare (48000.0);
+        PadEngine::Settings s;
+        s.engine = e; s.braidsPitch = 60 << 7; s.adVca = false; s.adDecay = 7;
+        pe->setSettings (s);
+        pe->trigger();
+        std::vector<float> buf (64);
+        int blocks = 0;
+        while (pe->isActive() && blocks < 48000 * 20 / 64) { pe->render (buf.data(), 64); ++blocks; }
+        char what[96];
+        std::snprintf (what, sizeof what, "%-17s, AD>VCA off: a hit dies away (s)", Engines::get (e).name);
+        check (! pe->isActive(), what, blocks * 64.0 / 48000.0, 20.0);
+    }
+
     // Woggle Bug locked to the drum clock: 120 BPM, 1/16 -> 8 new values a second
     {
         Mod::Engine m;
