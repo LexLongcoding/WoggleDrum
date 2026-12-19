@@ -86,6 +86,32 @@ void applyEngineChoice (UiContext& ctx, int pad, int engine)
     if (ctx.engineChanged) ctx.engineChanged (pad);
 }
 
+void addTriggerItems (juce::PopupMenu& m, int current)
+{
+    for (int t = 0; t < Mod::numTriggers; ++t)
+        m.addItem (triggerMenuBase + t, t == 0 ? juce::String ("OFF  (sequencer / MIDI only)") : juce::String (Mod::triggerNames[t]), true, t == current);
+}
+
+juce::Colour triggerColour (int trigger)
+{
+    switch (trigger)
+    {
+        case Mod::TrigClock: return sourceColour (Mod::Clock);
+        case Mod::TrigBurst: return sourceColour (Mod::Burst);
+        case Mod::TrigLfo1:  return sourceColour (Mod::Lfo1);
+        case Mod::TrigLfo2:  return sourceColour (Mod::Lfo2);
+        default:             return dim;
+    }
+}
+
+void applyTriggerChoice (UiContext& ctx, int pad, int trigger)
+{
+    ctx.proc.setPadTrigger (pad, trigger);
+    if (ctx.setLcd)
+        ctx.setLcd (padTitle (pad) + (trigger > 0 ? " TRIG <- " + juce::String (Mod::triggerNames[trigger]) : juce::String (" TRIG OFF")),
+                    triggerColour (trigger));
+}
+
 void showEngineMenu (UiContext& ctx, int pad, juce::Component* target, std::function<void()> after)
 {
     juce::PopupMenu m;
@@ -521,6 +547,8 @@ void PadControl::mouseDown (const juce::MouseEvent& e)
         juce::PopupMenu m;
         m.addSectionHeader (padTitle (pad) + "  //  ENGINE");
         addEngineItems (m, ctx.proc.getPadEngine (pad));
+        m.addSectionHeader ("TRIGGER  //  PLAYS THE PAD ON ITS OWN");
+        addTriggerItems (m, ctx.proc.getPadTrigger (pad));
         m.addSeparator();
         m.addItem (2, "Voice presets...");
         m.addItem (1, "Clear MIDI notes for this pad");
@@ -530,7 +558,8 @@ void PadControl::mouseDown (const juce::MouseEvent& e)
                              if (safe == nullptr) return;
                              if (r == 1) safe->ctx.proc.noteMap.clearPad (safe->pad);
                              if (r == 2) showVoiceMenu (safe->ctx, safe->pad, safe.getComponent());
-                             if (r >= engineMenuBase) applyEngineChoice (safe->ctx, safe->pad, r - engineMenuBase);
+                             if (r >= triggerMenuBase) applyTriggerChoice (safe->ctx, safe->pad, r - triggerMenuBase);
+                             else if (r >= engineMenuBase) applyEngineChoice (safe->ctx, safe->pad, r - engineMenuBase);
                          });
         return;
     }
@@ -542,8 +571,22 @@ void PadControl::setNoteText (const juce::String& t)
     if (t != noteText) { noteText = t; repaint(); }
 }
 
+void PadControl::drawTriggerTag (juce::Graphics& g, juce::Rectangle<int> area, juce::Justification just) const
+{
+    const int t = ctx.proc.getPadTrigger (pad);
+    if (t <= 0) return;
+    g.setColour (triggerColour (t));
+    g.setFont (mono (10.5f));
+    g.drawText (Mod::triggerShort[t], area, just, false);
+}
+
 void PadControl::decayFlash()
 {
+    if (const int t = ctx.proc.getPadTrigger (pad); t != shownTrigger)
+    {
+        shownTrigger = t;
+        repaint();
+    }
     if (flashLevel > 0.0f)
     {
         flashLevel = flashLevel < 0.03f ? 0.0f : flashLevel * 0.8f;
@@ -575,6 +618,7 @@ void StripPad::paint (juce::Graphics& g)
     g.setColour (text.withAlpha (0.85f));
     g.setFont (mono (12.0f));
     g.drawText (noteText, r.toNearestInt().withTrimmedTop (5), juce::Justification::centred, false);
+    drawTriggerTag (g, r.toNearestInt().reduced (6, 0).withTrimmedTop (5), juce::Justification::centredRight);
 }
 
 //==============================================================================
@@ -629,6 +673,7 @@ void PadTile::paint (juce::Graphics& g)
     g.setColour (dim);
     g.setFont (mono (12.0f));
     g.drawText (juce::String (pad + 1).paddedLeft ('0', 2), top, juce::Justification::topLeft);
+    drawTriggerTag (g, top.withTrimmedLeft (26), juce::Justification::topLeft);   // TRIG source, in its colour
     const float vel = ctx.proc.getPadVelocity (pad);
     if (vel > 0.0f)
         g.drawText ("VEL " + juce::String (juce::roundToInt (vel * 127.0f)), top, juce::Justification::topRight);

@@ -14,6 +14,8 @@ const KEY = 'woggledrum-state-v1', UKEY = 'woggledrum-user-patches-v1';
 const vals = SPECS.map((s) => s.def);
 let kitIdx = 0, view = 1, selPad = 0, kitDirty = false; let voiceName = Array(16).fill('');
 const saved = UI.store.get(KEY, null);
+// a state saved before TRIG (1.2.0) lacks the 16 "<pad>_trig" values: take the rest in order
+if (saved && saved.vals && saved.vals.length === vals.length - 16) { const old = saved.vals.slice(); saved.vals = SPECS.map((s) => s.id.endsWith('_trig') ? s.def : old.shift()); }
 if (saved && saved.vals && saved.vals.length === vals.length) { saved.vals.forEach((v, i) => vals[i] = v); kitIdx = saved.kit || 0; view = saved.view ?? 1; selPad = saved.sel || 0; kitDirty = !!saved.dirty; if (Array.isArray(saved.voices) && saved.voices.length === 16) voiceName = saved.voices; }
 let saveT = 0; const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => UI.store.set(KEY, { vals, kit: kitIdx, view, sel: selPad, dirty: kitDirty, voices: voiceName }), 400); };
 const pid = (pad, suffix) => IDX[PADS[pad].key + '_' + suffix];
@@ -22,6 +24,10 @@ const cvSrcIdx = (pad, slot) => IDX[PADS[pad].key + '_' + SLOTS[slot].suffix + '
 const cvDepIdx = (pad, slot) => IDX[PADS[pad].key + '_' + SLOTS[slot].suffix + '_cvd'];
 const padEngine = (pad) => clamp(Math.round(vals[slotIdx(pad, 0)]), 0, ENGINES.length - 1);
 const padColor = (pad) => FAMCOL[ENGINES[padEngine(pad)].family];
+// TRIG: a pad's own gate source (0 off, WB CLOCK, WB BURST, LFO 1, LFO 2) and the scope colour of each
+const TRIG_SRC = [0, 5, 4, 6, 7], TRIG_SHORT = ['--', 'CLK', 'BRST', 'LFO1', 'LFO2'];
+const padTrig = (pad) => clamp(Math.round(vals[pid(pad, 'trig')]), 0, 4);
+function setTrig(pad, t) { setParam(pid(pad, 'trig'), t); bigPads[pad].update(); buildStrip(pad); if (pad === selPad) buildEdit(); drawRoutes(); UI.setHint(PADS[pad].name.toUpperCase() + (t ? ' TRIG <- ' + SPECS[pid(pad, 'trig')].choices[t] : ' TRIG OFF')); }
 const noteName = (n) => UI.noteName(Math.round(n), -2);
 
 const fmt = (s) => (v) => {
@@ -78,6 +84,8 @@ function showMenu(x, y, items) {
 function engineItems(pad) {
   const cur = padEngine(pad), items = [{ head: PADS[pad].name.toUpperCase() + '  //  ENGINE' }];
   FAM.forEach((f, fi) => { items.push({ head: f }); ENGINES.forEach((e, i) => { if (e.family === fi) items.push({ label: e.short, tick: i === cur, do: () => setEngine(pad, i) }); }); });
+  const tc = padTrig(pad); items.push({ head: 'TRIGGER  //  PLAYS THE PAD ON ITS OWN' });
+  SPECS[pid(pad, 'trig')].choices.forEach((n, t) => items.push({ label: t ? n : 'OFF  (sequencer / MIDI only)', tick: t === tc, do: () => setTrig(pad, t) }));
   items.push({ head: 'VOICE' }, { label: 'Voice presets...  ›', do: () => { const r = (bigPads[pad] || document.body).getBoundingClientRect(); voiceMenu(pad, r.left + 20, r.top + 20); } });
   return items;
 }
@@ -102,14 +110,14 @@ const VKEY = 'woggledrum-user-voices-v1';
 let userVoices = UI.store.get(VKEY, []);
 function captureVoice(pad) {
   const v = {};
-  SLOTS.forEach((sl, k) => { if (k === 0 || sl.suffix === 'level' || sl.suffix === 'pan') return;
+  SLOTS.forEach((sl, k) => { if (k === 0 || sl.suffix === 'level' || sl.suffix === 'pan' || sl.suffix === 'trig') return;
     v[sl.suffix] = vals[slotIdx(pad, k)]; if (sl.mod) { v[sl.suffix + '_cvs'] = vals[cvSrcIdx(pad, k)]; v[sl.suffix + '_cvd'] = vals[cvDepIdx(pad, k)]; } });
   return { engine: ENGINES[padEngine(pad)].name, v };
 }
 function applyVoice(pad, voice, name) {
   const e = ENGINES.findIndex((x) => x.name === voice.engine); if (e < 0) { UI.setHint('UNKNOWN ENGINE IN THAT VOICE'); return; }
   const l = []; const put = (i, x) => { vals[i] = x; l.push(['set_param', [i, x]]); };
-  SLOTS.forEach((sl, k) => { if (sl.suffix === 'level' || sl.suffix === 'pan') return;
+  SLOTS.forEach((sl, k) => { if (sl.suffix === 'level' || sl.suffix === 'pan' || sl.suffix === 'trig') return;
     const def = SPECS[slotIdx(pad, k)].def;
     put(slotIdx(pad, k), k === 0 ? e : (sl.suffix in voice.v ? voice.v[sl.suffix] : META.padParams[k] && sl.suffix in voice.v ? voice.v[sl.suffix] : genericDef(k, def)));
     if (sl.mod) { put(cvSrcIdx(pad, k), voice.v[sl.suffix + '_cvs'] ?? 0); put(cvDepIdx(pad, k), voice.v[sl.suffix + '_cvd'] ?? 0.5); } });
@@ -165,14 +173,15 @@ function voiceMenu(pad, x, y) {
 const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
 const bigPads = [];
 order.forEach((p) => {
-  const en = h('div', { class: 'en' }), vel = h('span', {});
-  const b = h('div', { class: 'bigpad' }, h('i', { class: 'led' }), h('div', { class: 'num' }, h('span', {}, String(p + 1).padStart(2, '0')), vel),
+  const en = h('div', { class: 'en' }), vel = h('span', {}), tg = h('b', { class: 'trigtag' });
+  const b = h('div', { class: 'bigpad' }, h('i', { class: 'led' }), h('div', { class: 'num' }, h('span', {}, String(p + 1).padStart(2, '0'), tg), vel),
     h('div', { class: 'nm' }, PADS[p].name.toUpperCase()), en, h('div', { class: 'nt' }, `${36 + p}  ${noteName(36 + p)}`));
   b.addEventListener('pointerdown', (e) => { if (e.button === 2) return; e.preventDefault(); const r = b.getBoundingClientRect(); const v = clamp(0.4 + 0.6 * (1 - (e.clientY - r.top) / r.height), 0.3, 1); hit(p, v); vel.textContent = 'VEL ' + Math.round(v * 127); selectPad(p); });
   b.addEventListener('contextmenu', (e) => { e.preventDefault(); showMenu(e.clientX, e.clientY, engineItems(p)); });
   let lp = 0; b.addEventListener('touchstart', () => { lp = setTimeout(() => { const r = b.getBoundingClientRect(); showMenu(r.left + 10, r.top + 10, engineItems(p)); }, 600); }, { passive: true });
   b.addEventListener('touchend', () => clearTimeout(lp));
-  b.update = () => { b.style.setProperty('--sc', padColor(p)); const e = ENGINES[padEngine(p)]; en.textContent = FAM[e.family] + '  ' + e.short; };
+  b.update = () => { b.style.setProperty('--sc', padColor(p)); const e = ENGINES[padEngine(p)]; en.textContent = FAM[e.family] + '  ' + e.short;
+    const t = padTrig(p); tg.textContent = t ? TRIG_SHORT[t] : ''; tg.style.color = SRCCOL[TRIG_SRC[t]]; };
   b.update(); b.dataset.pad = p; bigPads[p] = b;
 });
 const scopeHist = Array.from({ length: 8 }, () => new Float32Array(200));
@@ -221,6 +230,9 @@ function buildEdit() {
   editBox.style.setProperty('--sc', col); editBox.innerHTML = '';
   const es = h('select', { class: 'sel engsel', style: { color: col, borderColor: col } }, FAM.map((f, fi) => h('optgroup', { label: f }, ENGINES.map((en, i) => [en, i]).filter(([en]) => en.family === fi).map(([en, i]) => h('option', { value: i }, en.name)))));
   es.value = e; es.addEventListener('change', () => setEngine(p, +es.value));
+  const tr = padTrig(p), ts = h('select', { class: 'sel trigsel', title: 'TRIG: plays this pad on its own on every Woggle Bug CLOCK or BURST gate, or every LFO cycle (with SQUARE: its rising edge) - with or without the sequencer or MIDI',
+    style: { color: tr ? SRCCOL[TRIG_SRC[tr]] : '', borderColor: tr ? SRCCOL[TRIG_SRC[tr]] : '' } }, SPECS[pid(p, 'trig')].choices.map((n, t) => h('option', { value: t }, n)));
+  ts.value = tr; ts.addEventListener('change', () => setTrig(p, +ts.value));
   const grid = h('div', { class: 'kgrid' });
   for (const slot of info.full) {
     const i = slotIdx(p, slot), lab = info.labels[slot], panelName = SLOTS[slot].knob;
@@ -230,7 +242,7 @@ function buildEdit() {
   }
   editBox.append(h('div', { class: 'edithead' }, h('h2', {}, PADS[p].name.toUpperCase()), h('span', { class: 'sq-name', style: { color: col } }, `PAD ${String(p + 1).padStart(2, '0')}  //  NOTE ${36 + p} ${noteName(36 + p)}`)),
     h('div', { class: 'sq-name', style: { color: 'var(--accent2)', marginTop: '4px' } }, 'VOICE  ' + (voiceName[p] || '--')),
-    h('div', { class: 'engrow' }, es, h('button', { class: 'btn', onclick: (ev) => voiceMenu(p, ev.clientX, ev.clientY), title: 'Load a factory voice or one of yours, or save this pad\'s voice' }, 'VOICE PRESETS'), h('div', { class: 'desc' }, info.desc)), grid,
+    h('div', { class: 'engrow' }, es, h('button', { class: 'btn', onclick: (ev) => voiceMenu(p, ev.clientX, ev.clientY), title: 'Load a factory voice or one of yours, or save this pad\'s voice' }, 'VOICE PRESETS'), h('label', { class: 'triglbl' }, 'TRIG', ts), h('div', { class: 'desc' }, info.desc)), grid,
     h('div', { class: 'hint', style: { marginTop: '12px', whiteSpace: 'normal' } }, 'Each control has a CV input: pick a source in its chip, set the depth with the small knob. A dot on the ring shows where the CV takes it. Right-click a pad for its engine.'));
 }
 function selectPad(p) { selPad = p; bigPads.forEach((b, i) => b.classList.toggle('sel', i === p)); buildEdit(); persist(); }
@@ -245,7 +257,8 @@ function buildStrip(p) {
   const es = h('select', { class: 'sel' }, FAM.map((f, fi) => h('optgroup', { label: f }, ENGINES.map((en, i) => [en, i]).filter(([en]) => en.family === fi).map(([en, i]) => h('option', { value: i }, en.name)))));
   es.value = e; es.addEventListener('change', () => setEngine(p, +es.value));
   const led = h('i'); el.led = led;
-  const btn = h('button', { class: 'padbtn' }, led, `${36 + p}  ${noteName(36 + p)}`);
+  const tr = padTrig(p);
+  const btn = h('button', { class: 'padbtn' }, led, `${36 + p}  ${noteName(36 + p)}`, tr ? h('b', { class: 'trigtag', style: { color: SRCCOL[TRIG_SRC[tr]] } }, TRIG_SHORT[tr]) : null);
   btn.addEventListener('pointerdown', (ev) => { ev.preventDefault(); hit(p, 0.85); });
   btn.addEventListener('contextmenu', (ev) => { ev.preventDefault(); showMenu(ev.clientX, ev.clientY, engineItems(p)); });
   const kg = h('div', { class: 'kg2' }, info.compact.map((slot) => { const k = kn(slotIdx(p, slot), { label: info.labels[slot], size: 40, color: col }); addModDot(k, p, slot, 40); return k; }));
@@ -287,6 +300,7 @@ const woggleView = h('div', { class: 'view' }, h('div', { class: 'wbgrid' }, wbP
   h('div', { class: 'panel', style: { marginTop: '14px', '--sc': 'var(--accent2)' } }, h('div', { class: 'pt' }, 'CV ROUTINGS IN THIS KIT  //  ASSIGN FROM ANY KNOB: THE CV CHIP IN PAD VIEW, OR RIGHT-CLICK'), routesEl));
 function drawRoutes() {
   routesEl.innerHTML = ''; let n = 0;
+  for (let p = 0; p < 16; p++) { const t = padTrig(p); if (t) { routesEl.append(h('div', { style: { color: SRCCOL[TRIG_SRC[t]] } }, `${PADS[p].name.toUpperCase()} TRIG  <- ${TRIG_SHORT[t]}`)); n++; } }
   for (let p = 0; p < 16; p++) { const e = ENGINES[padEngine(p)];
     for (const slot of e.full) { if (!SLOTS[slot].mod) continue; const src = Math.round(vals[cvSrcIdx(p, slot)]); if (src <= 0) continue; const d = Math.round(vals[cvDepIdx(p, slot)] * 100);
       routesEl.append(h('div', { style: { color: SRCCOL[src] } }, `${PADS[p].name.toUpperCase()} ${e.labels[slot]}  <- ${META.sourcesShort[src]} ${d > 0 ? '+' : ''}${d}%`)); n++; } }

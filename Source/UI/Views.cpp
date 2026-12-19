@@ -32,7 +32,7 @@ RackView::RackView (UiContext& c) : ctx (c)
 void RackView::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().reduced (20, 0);
-    drawSectionLabel (g, r.withHeight (14), "PADS 1-8  //  KICK - SNARE - CLAP - TOMS - HATS   (CLICK AN ENGINE TO CHANGE IT, RIGHT-CLICK A KNOB FOR CV)",
+    drawSectionLabel (g, r.withHeight (14), "PADS 1-8  //  KICK - SNARE - CLAP - TOMS - HATS   (CLICK AN ENGINE TO CHANGE IT, RIGHT-CLICK A KNOB FOR CV, RIGHT-CLICK A PAD FOR TRIG)",
                       lavender, lavender.withAlpha (0.25f));
     drawSectionLabel (g, r.withY (secondRowY - 22).withHeight (14), "PADS 9-16  //  HATS - TOMS - CRASH - RIDE", lavender, lavender.withAlpha (0.25f));
 }
@@ -137,6 +137,13 @@ void PadView::rebuild()
     engineBox.setColour (juce::ComboBox::outlineColourId, ctx.proc.padColour (selected).withAlpha (0.6f));
     engineBox.setColour (juce::ComboBox::arrowColourId, ctx.proc.padColour (selected));
 
+    trigBox = std::make_unique<ParamChoice> (ctx, Params::padId (selected, "trig").c_str());
+    trigBox->setTooltip ("TRIG: plays this pad on its own on every Woggle Bug CLOCK or BURST gate, or every LFO cycle "
+                         "(with SQUARE: its rising edge) - with or without the sequencer, the DAW or MIDI");
+    addAndMakeVisible (*trigBox);
+    shownTrigger = -1;
+    colourTrigBox();
+
     voiceKnobs.clear();
     const auto accent = ctx.proc.padColour (selected);
     for (int s : Params::slotsFor (shownEngine, false))
@@ -171,8 +178,12 @@ void PadView::paint (juce::Graphics& g)
     const auto& info = Engines::get (shownEngine);
     g.setColour (dim);
     g.setFont (mono (11.5f));
-    g.drawFittedText (info.description, voiceArea.reduced (24, 0).withTrimmedTop (62).withHeight (28).withTrimmedLeft (430),
-                      juce::Justification::centredLeft, 2, 0.8f);
+    g.drawFittedText (info.description, voiceArea.reduced (24, 0).withTrimmedTop (56).withHeight (46)
+                                            .withTrimmedLeft (trigBox != nullptr ? trigBox->getRight() + 16 - voiceArea.getX() - 24 : 430),
+                      juce::Justification::centredLeft, 3, 0.8f);
+    g.setColour (shownTrigger > 0 ? triggerColour (shownTrigger) : dim);
+    g.setFont (mono (12.0f));
+    g.drawText ("TRIG", trigLabelArea(), juce::Justification::centredRight);
     shownVoice = ctx.proc.voicePresetName[static_cast<size_t> (selected)];
     g.setColour (lavender.withAlpha (0.8f));
     g.setFont (mono (11.0f));
@@ -207,13 +218,34 @@ void PadView::resized()
 
     r.removeFromLeft (20);
     voiceArea = r.withTrimmedTop (5);
-    engineBox.setBounds (voiceArea.getX() + 24, voiceArea.getY() + 66, 250, 28);
-    voiceButton.setBounds (engineBox.getRight() + 10, engineBox.getY(), 140, 28);
+    engineBox.setBounds (voiceArea.getX() + 24, voiceArea.getY() + 66, 220, 28);
+    voiceButton.setBounds (engineBox.getRight() + 10, engineBox.getY(), 132, 28);
+    if (trigBox != nullptr)
+        trigBox->setBounds (voiceButton.getRight() + 52, engineBox.getY(), 124, 28);
     layoutVoiceKnobs();
+}
+
+juce::Rectangle<int> PadView::trigLabelArea() const
+{
+    return juce::Rectangle<int> (voiceButton.getRight() + 4, voiceButton.getY(), 42, voiceButton.getHeight());
+}
+
+void PadView::colourTrigBox()
+{
+    const int t = ctx.proc.getPadTrigger (selected);
+    if (trigBox == nullptr || t == shownTrigger) return;
+    shownTrigger = t;
+    const auto c = triggerColour (t);
+    trigBox->setColour (juce::ComboBox::textColourId, t > 0 ? c : dim);
+    trigBox->setColour (juce::ComboBox::outlineColourId, c.withAlpha (t > 0 ? 0.7f : 0.35f));
+    trigBox->setColour (juce::ComboBox::arrowColourId, t > 0 ? c : dim);
+    repaint (trigLabelArea());
 }
 
 void PadView::layoutVoiceKnobs()
 {
+    if (trigBox != nullptr && ! voiceButton.getBounds().isEmpty())
+        trigBox->setBounds (voiceButton.getRight() + 52, voiceButton.getY(), 124, 28);
     if (voiceArea.isEmpty()) return;
     auto r = voiceArea.reduced (18, 0).withTrimmedTop (108).withTrimmedBottom (12);
     const int cols = 5;
@@ -233,6 +265,8 @@ void PadView::collectLearnTargets (std::vector<LearnTarget>& out)
         out.push_back ({ t.get(), t->getPad(), -1 });
     for (auto& k : voiceKnobs)
         out.push_back ({ k.get(), -1, k->getParamIndex() });
+    if (trigBox != nullptr)
+        out.push_back ({ trigBox.get(), -1, trigBox->getParamIndex() });
 }
 
 void PadView::refreshNotes()
@@ -252,6 +286,7 @@ void PadView::tick()
         rebuild();
     else if (ctx.proc.voicePresetName[static_cast<size_t> (selected)] != shownVoice)
         repaint (voiceArea.withHeight (70));
+    colourTrigBox();
     for (auto& t : tiles)
     {
         t->decayFlash();

@@ -23,6 +23,12 @@ namespace Mod
 
     inline bool isUnipolar (int s) { return s == Burst || s == Clock; }
 
+    // Per-pad TRIG: a pad can be played by a gate source as well as by the sequencer / MIDI. Each rising edge
+    // is a hit. LFO 1 / 2 fire once per cycle (with SQUARE: on its rising edge; with S+H: on each new value).
+    enum Trigger : int { TrigOff = 0, TrigClock, TrigBurst, TrigLfo1, TrigLfo2, numTriggers };
+    constexpr const char* triggerNames[numTriggers] = { "OFF", "WB CLOCK", "WB BURST", "LFO 1", "LFO 2" };
+    constexpr const char* triggerShort[numTriggers] = { "--", "CLK", "BRST", "LFO1", "LFO2" };
+
     enum Sync : int { Free = 0, Daw, DrumClock, numSyncModes };
     constexpr const char* syncNames[numSyncModes] = { "FREE", "DAW", "DRUM CLOCK" };
 
@@ -117,6 +123,7 @@ namespace Mod
             burstPhase = 0.0;
             burstGate = 0.0f;
             clockGate = 0.0f;
+            clockEdge = burstEdge = false;
         }
 
         void advance (const Timing& t, const Params& p, int offset, int samples)
@@ -127,9 +134,12 @@ namespace Mod
                                          ? (p.sync == Daw ? t.dawBpm : t.drumBpm) / 60.0 / beats
                                          : p.rateHz;
             const int64_t tick = static_cast<int64_t> (std::floor (clock.cycles));
+            clockEdge = false;
+            bool newBurst = false;
             if (tick != lastTick)
             {
                 lastTick = tick;
+                clockEdge = true;   // each tick starts the CLOCK gate's high half
                 stepped = rng.next();
                 // BURST: a new value above the threshold fires 2-6 gates (more for higher values)
                 const float threshold = 1.0f - 2.0f * p.burst;
@@ -137,6 +147,7 @@ namespace Mod
                 {
                     burstLeft = 2 + static_cast<int> ((stepped * 0.5f + 0.5f) * 4.0f);
                     burstPhase = 0.0;
+                    newBurst = true;
                 }
             }
             const double frac = clock.cycles - std::floor (clock.cycles);
@@ -164,6 +175,7 @@ namespace Mod
             }
 
             // BURST: gates at 8x the clock rate
+            const float prevBurst = burstGate;
             if (burstLeft > 0)
             {
                 burstPhase += dt * cyclesPerSecond * 8.0;
@@ -171,7 +183,11 @@ namespace Mod
                 if (burstPhase >= static_cast<double> (burstLeft)) { burstLeft = 0; burstGate = 0.0f; }
             }
             else burstGate = 0.0f;
+            burstEdge = burstGate > 0.5f && (prevBurst < 0.5f || newBurst);
         }
+
+        // a rising edge of the gate happened in the last advance()
+        bool edge (int source) const { return source == Clock ? clockEdge : source == Burst ? burstEdge : false; }
 
         float out (int source) const
         {
@@ -194,6 +210,7 @@ namespace Mod
         int burstLeft = 0;
         double burstPhase = 0.0;
         float burstGate = 0.0f, clockGate = 0.0f;
+        bool clockEdge = false, burstEdge = false;
     };
 
     //==========================================================================
@@ -204,7 +221,7 @@ namespace Mod
 
         explicit Lfo (uint32_t seed = 1) { rng.s = seed; }
 
-        void reset() { clock = {}; lastCycle = -1; held = rng.next(); prev = held; next = rng.next(); value = 0.0f; }
+        void reset() { clock = {}; lastCycle = -1; held = rng.next(); prev = held; next = rng.next(); value = 0.0f; cycleEdge = false; }
 
         void advance (const Timing& t, const Params& p, int offset, int samples)
         {
@@ -212,7 +229,8 @@ namespace Mod
             clock.update (t, p.sync, p.rateHz, beats, offset, samples);
             const double pos = clock.cycles + p.phase;
             const int64_t cycle = static_cast<int64_t> (std::floor (pos));
-            if (cycle != lastCycle)
+            cycleEdge = cycle != lastCycle;
+            if (cycleEdge)
             {
                 lastCycle = cycle;
                 held = rng.next();
@@ -235,12 +253,14 @@ namespace Mod
 
         float out() const { return value; }
         double cycles() const { return clock.cycles; }
+        bool newCycle() const { return cycleEdge; }   // a cycle started in the last advance()
 
     private:
         Clocked clock;
         Rng rng;
         int64_t lastCycle = -1;
         float held = 0.0f, prev = 0.0f, next = 0.0f, value = 0.0f;
+        bool cycleEdge = false;
     };
 
     //==========================================================================
@@ -279,6 +299,19 @@ namespace Mod
                 for (int s = 0; s < numSources; ++s)
                     scope[static_cast<size_t> (s)][static_cast<size_t> (w)].store (values[static_cast<size_t> (s)], std::memory_order_relaxed);
                 scopeWrite.store ((w + 1) % scopeLength, std::memory_order_release);
+            }
+        }
+
+        // TRIG: did this trigger source fire in the last advance()? (control-rate: at most 32 samples early)
+        bool fired (int trigger) const
+        {
+            switch (trigger)
+            {
+                case TrigClock: return wb.edge (Clock);
+                case TrigBurst: return wb.edge (Burst);
+                case TrigLfo1:  return lfo1.newCycle();
+                case TrigLfo2:  return lfo2.newCycle();
+                default:        return false;
             }
         }
 

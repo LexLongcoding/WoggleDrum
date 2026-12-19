@@ -353,6 +353,21 @@ st.append(P("Two classic LFOs. <b>SHAPE</b>: sine, triangle, ramp up, ramp down,
             "cycle) or smooth random. <b>RATE</b> 0.02-40 Hz when free, or <b>SYNC</b> to the DAW / drum clock at a <b>DIVISION</b>. "
             "<b>PHASE</b> shifts the cycle, so two pads (or both LFOs) can move against each other."))
 
+st.append(P("TRIG: letting a source play a pad", "h2"))
+st.append(P("Every pad has a <b>TRIG</b> source as well as its controls' CV inputs. When it is set, the pad plays on each rising "
+            "edge of that source - with or without the sequencer, the DAW or MIDI, and on top of them. Set it with the <b>TRIG</b> box "
+            "next to VOICE PRESETS in PAD VIEW, or under <b>TRIGGER</b> in the pad's right-click menu (PAD VIEW or RACK VIEW)."))
+st.append(table([["TRIG", "THE PAD PLAYS..."],
+                 ["OFF", "Only from the sequencer, MIDI and clicks (the default)."],
+                 ["WB CLOCK", "On every Woggle Bug clock tick: CLOCK RATE when FREE, the DIVISION when synced."],
+                 ["WB BURST", "On every gate of a burst: ratchets and rolls whenever a new value lands above the BURST threshold."],
+                 ["LFO 1 / 2", "Once per cycle. With SHAPE = SQUARE that is its rising edge; with S+H, each new value."]],
+                [1.4 * inch, 5.5 * inch]))
+st.append(note("A pad with a TRIG shows its source on the pad (CLK, BRST, LFO1, LFO2) and is listed in WOGGLE BUG view. Hits "
+               "from TRIG play at velocity 108 and land within 32 samples of the edge. Ideas: a closed hat on WB CLOCK at 1/16 with WB "
+               "STEPPED on its DECAY; a rim on WB BURST for random rolls; a tom on LFO 2 (SQUARE, FREE, 0.7 Hz) drifting against the beat. "
+               "TRIG is saved with patches; voice presets leave it alone.", SEA))
+
 # ---- 8 CV -----------------------------------------------------------------------------------------------
 st.append(P("8  CV: modulating any control", "h1"))
 st.append(P("Every engine control, and every pad's LEVEL and PAN, has its own CV input: a <b>source</b> (one of the seven "

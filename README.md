@@ -38,6 +38,9 @@ Free and open source; see [License](#license).
   (resonant, overshooting), BURST and CLOCK. Its controls are RATE, SMOOTH, WOGGLE and BURST, and it can sync
   to FREE / DAW / DRUM CLOCK at a division. The original module's audio-rate outputs are left out. There are
   also **two LFOs**: sine, triangle, ramp up/down, square, S+H and smooth random, each free or synced.
+- **TRIG on every pad**: a pad can also play on its own from WB CLOCK, WB BURST or an LFO cycle (with SQUARE:
+  its rising edge), with or without the sequencer, the DAW or MIDI. Set it with the TRIG box in PAD VIEW or from
+  TRIGGER in a pad's right-click menu.
 - **CV on every control**: each engine parameter, level and pan has its own CV source (any of the seven outputs)
   and depth. In PAD VIEW, click the CV chip under a knob; anywhere else, right-click a knob. A coloured dot on
   the knob ring shows where the CV has moved the value.

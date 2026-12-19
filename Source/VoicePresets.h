@@ -46,7 +46,7 @@ namespace VoicePresets
         for (const auto& pp : Params::padParams())
         {
             const std::string s (pp.suffix);
-            if (s == "engine" || s == "level" || s == "pan") continue;
+            if (s == "engine" || s == "level" || s == "pan" || s == "trig") continue;
             f += "|" + std::to_string (Kits::valueIn (v, s, pp.def));
             if (pp.modulatable)
                 f += "," + std::to_string (Kits::valueIn (v, s + "_cvs", 0.0f)) + "," + std::to_string (Kits::valueIn (v, s + "_cvd", 0.5f));

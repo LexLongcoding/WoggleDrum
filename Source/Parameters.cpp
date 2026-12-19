@@ -75,6 +75,11 @@ namespace Params
                 { "pk_2", "Peaks Knob 2", "KNOB 2", 0.0f, 1.0f, 0.0f, 0.5f, U::Percent, K, true },
                 { "pk_3", "Peaks Knob 3", "KNOB 3", 0.0f, 1.0f, 0.0f, 0.5f, U::Percent, K, true },
                 { "pk_4", "Peaks Knob 4", "KNOB 4", 0.0f, 1.0f, 0.0f, 0.5f, U::Percent, K, true },
+
+                // TRIG: the pad also plays on every rising edge of a Woggle Bug gate or an LFO cycle, on its own -
+                // no sequencer, DAW or MIDI needed (added in 1.2.0, hence version 2)
+                { "trig", "Trigger Source", "TRIG", 0.0f, static_cast<float> (Mod::numTriggers - 1), 0.0f, 0.0f, U::Choice, -1, false,
+                  Mod::triggerNames, Mod::numTriggers, 2 },
             };
             return v;
         }();
@@ -144,7 +149,7 @@ namespace Params
                     s.def = Kits::valueIn (setup, pp.suffix, pp.def);
                     s.unit = pp.unit;
                     s.choices = pp.choices; s.numChoices = pp.numChoices;
-                    s.pad = pad; s.slot = slot;
+                    s.pad = pad; s.slot = slot; s.version = pp.version;
                     pi[static_cast<size_t> (slot)] = static_cast<int> (out.size());
                     out.push_back (s);
                 }

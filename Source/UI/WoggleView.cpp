@@ -180,6 +180,12 @@ void WoggleView::paint (juce::Graphics& g)
 void WoggleView::updateRoutings()
 {
     juce::StringArray next;
+    for (int pad = 0; pad < PadMap::numPads; ++pad)   // pads played by a gate source (TRIG) first
+        if (const int t = ctx.proc.getPadTrigger (pad); t > 0)
+        {
+            static constexpr int sourceOf[Mod::numTriggers] = { Mod::None, Mod::Clock, Mod::Burst, Mod::Lfo1, Mod::Lfo2 };
+            next.add (padTitle (pad) + " TRIG  <- " + Mod::triggerShort[t] + "#" + juce::String (sourceOf[t]));
+        }
     for (int pad = 0; pad < PadMap::numPads; ++pad)
     {
         const int engine = ctx.proc.getPadEngine (pad);

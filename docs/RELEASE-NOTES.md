@@ -2,6 +2,17 @@
 unmodified Mutable Instruments Braids, Plaits and Peaks code, with a Woggle Bug and two LFOs to modulate every
 engine control. VST3 + Standalone, Windows + Linux. Free and open source (AGPL-3.0-or-later).
 
+## 1.2.0 - pad triggers
+- **TRIG on every pad**: a pad can play on its own from a gate source - **WB CLOCK** (every clock tick),
+  **WB BURST** (every gate of a burst: ratchets and rolls) or **LFO 1 / LFO 2** (once per cycle; with SQUARE that
+  is its rising edge). It plays whether or not the sequencer, the DAW or MIDI is running, and on top of them.
+  Set it with the **TRIG** box next to VOICE PRESETS in PAD VIEW, or from **TRIGGER** in a pad's right-click menu
+  (PAD VIEW and RACK VIEW). Triggered pads show their source on the pad (CLK, BRST, LFO1, LFO2) and are listed
+  under the routings in WOGGLE BUG VIEW. TRIG is saved with patches (older patches load with it OFF) and is left
+  alone by voice presets, like LEVEL and PAN. It is automatable and MIDI-learnable.
+- **Browser edition**: the same TRIG, and the CLOCK RATE knob in WOGGLE BUG view can be dragged again (the
+  rings drawn behind it were catching the mouse).
+
 ## 1.1.0 - voice presets
 - **Voice presets**: save and load a single pad's sound (engine, every control and its CV routings) without touching
   the rest of the kit. Loading keeps the pad's LEVEL and PAN. Open the menu with **VOICE PRESETS** in PAD VIEW, by

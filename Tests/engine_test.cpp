@@ -86,6 +86,27 @@ int main()
         for (int i = 0; i < 48000 * 2 / 32; ++i) { m.advance (t, 0, 32); if (m.value (Mod::Stepped) != last) { ++changes; last = m.value (Mod::Stepped); } }
         check (changes >= 8 && changes <= 10, "Woggle Bug free at 4 Hz: 8 steps in 2 s", changes, 8);
     }
+    // TRIG sources: one hit per clock tick / LFO cycle, and every BURST gate's rising edge
+    {
+        Mod::Engine m;
+        Mod::WoggleBug::Params w; w.sync = Mod::Free; w.rateHz = 4.0f; w.burst = 1.0f;   // a burst on every tick
+        Mod::Lfo::Params l1; l1.sync = Mod::Free; l1.rateHz = 2.0f; l1.shape = Mod::Square;
+        m.setParams (w, l1, {});
+        Mod::Timing t; t.sampleRate = 48000.0;
+        int clk = 0, lfo = 0, burst = 0, gates = 0; float lastGate = 0.0f;
+        for (int i = 0; i < 48000 * 2 / 32; ++i)
+        {
+            m.advance (t, 0, 32);
+            clk += m.fired (Mod::TrigClock); lfo += m.fired (Mod::TrigLfo1); burst += m.fired (Mod::TrigBurst);
+            const float gte = m.value (Mod::Burst);
+            gates += gte > 0.5f && lastGate < 0.5f; lastGate = gte;
+            if (m.fired (Mod::TrigLfo1) && m.value (Mod::Lfo1) < 0.5f) check (false, "LFO trigger lands on the square's high half");
+            if (m.fired (Mod::TrigOff)) check (false, "TRIG OFF never fires");
+        }
+        check (clk >= 8 && clk <= 10, "TRIG WB CLOCK at 4 Hz: 8 hits in 2 s", clk, 8);
+        check (lfo >= 4 && lfo <= 5, "TRIG LFO 1 at 2 Hz: 4 hits in 2 s", lfo, 4);
+        check (burst >= gates && burst >= 2 * clk, "TRIG WB BURST: a hit per burst gate (2-6 per tick)", burst, gates);
+    }
 
     std::printf ("\n%s (%d failed)\n", failures == 0 ? "ALL PASS" : "FAILURES", failures);
     return failures == 0 ? 0 : 1;
