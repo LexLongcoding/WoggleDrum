@@ -2,6 +2,12 @@
 unmodified Mutable Instruments Braids, Plaits and Peaks code, with a Woggle Bug and two LFOs to modulate every
 engine control. VST3 + Standalone, Windows + Linux. Free and open source (AGPL-3.0-or-later).
 
+## 1.2.1 - fix: Braids CYMB drone
+- **Braids CYMB no longer drones.** Picking CYMB for a pad plays it once as a preview, and on a pad with AD>VCA off
+  (any pad switched over from another engine) that hit rang on for ever. CYMB now always plays through its AD
+  envelope: AD DEC sets its length, and the AD>VCA switch isn't shown for it. Every factory CYMB sound already
+  worked this way, so none of them change.
+
 ## 1.2.0 - pad triggers
 - **TRIG on every pad**: a pad can play on its own from a gate source - **WB CLOCK** (every clock tick),
   **WB BURST** (every gate of a burst: ratchets and rolls) or **LFO 1 / LFO 2** (once per cycle; with SQUARE that

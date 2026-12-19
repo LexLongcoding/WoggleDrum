@@ -131,6 +131,11 @@ void PadEngine::reset()
 void PadEngine::setSettings (const Settings& s)
 {
     impl->settings = s;
+    // Braids CYMB is a continuous metallic noise source: it never dies away by itself, so without the AD envelope
+    // on the VCA one hit (or the preview when you pick the engine) would drone for ever. On a drum pad it always
+    // plays through its envelope - AD ATK / AD DEC shape it (every factory CYMB sound already worked this way).
+    if (Engines::get (s.engine).family == Engines::Family::Braids && Engines::get (s.engine).code == Engines::kBraidsCymbal)
+        impl->settings.adVca = true;
     const int f = static_cast<int> (Engines::get (s.engine).family);
     if (f != impl->family)
         impl->setFamily (f);   // another module: its own rate, nothing left of the old sound

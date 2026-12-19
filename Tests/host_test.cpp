@@ -55,6 +55,27 @@ int main (int argc, char** argv)
                 trig->setValueNotifyingHost (0.0f);
                 std::printf ("TRIG WB CLOCK: peak %.4f with no MIDI (was %.4f)\n", loud, quiet);
                 if (! (loud > 0.05f && quiet < 0.01f)) { std::printf ("FAIL: TRIG didn't play the pad\n"); return 1; }
+
+                // Braids CYMB on a pad whose AD>VCA is off (KICK starts on Plaits): one hit must die away, not drone
+                juce::AudioProcessorParameter *engine = nullptr, *advca = nullptr;
+                for (auto* p : instance->getParameters())
+                {
+                    if (p->getName (64) == "Kick Engine") engine = p;
+                    if (p->getName (64) == "Kick Braids AD > VCA") advca = p;
+                }
+                if (engine == nullptr || advca == nullptr) { std::printf ("FAIL: no Kick Engine / AD > VCA parameter\n"); return 1; }
+                peakOf (400);
+                engine->setValueNotifyingHost (3.0f / 16.0f);   // BRAIDS CYMB (index 3 of 0..16)
+                advca->setValueNotifyingHost (0.0f);
+                peakOf (2);
+                midi.addEvent (juce::MidiMessage::noteOn (10, 36, (juce::uint8) 110), 0);
+                const float hit = peakOf (1);
+                midi.clear();
+                peakOf (280);                                   // ~3 s
+                const float tail = peakOf (50);
+                engine->setValueNotifyingHost (engine->getDefaultValue());
+                std::printf ("BRAIDS CYMB, AD>VCA off: hit %.4f, after 3 s %.5f\n", hit, tail);
+                if (! (hit > 0.01f && tail < 0.001f)) { std::printf ("FAIL: CYMB drones\n"); return 1; }
             }
             std::fflush (stdout);
             instance->releaseResources();
