@@ -317,9 +317,13 @@ namespace dseq
         {
             if (slot < 0 || slot >= kPatternSlots)
                 return;
+            const int heardBefore = playingSlotBase();
             removeHeld (slot);
             if (numHeld < kPatternSlots)
                 held[(size_t) numHeld++] = slot;
+            keysTookOver = true;   // from now until the DAW stops, patterns play only while a key is held
+            if (playingSlotBase() != heardBefore)
+                dropPatternHits();
 
             if (wasPlaying && lastFired != kNone && ! lastFiredPlayed)
             {
@@ -338,7 +342,12 @@ namespace dseq
 
         void keyUp (int slot) noexcept
         {
+            // the key's pattern stops at its note-off: nothing it scheduled (swung / rolled / shifted hits)
+            // plays after it, and no other pattern takes over (see keysTookOver)
+            const int heardBefore = playingSlotBase();
             removeHeld (slot);
+            if (playingSlotBase() != heardBefore)
+                dropPatternHits();
             publish();
         }
 
@@ -369,6 +378,7 @@ namespace dseq
         void allKeysUp() noexcept
         {
             numHeld = 0;
+            dropPatternHits();
             publish();
         }
 
@@ -377,7 +387,7 @@ namespace dseq
         {
             if (numHeld > 0)
                 return held[(size_t) (numHeld - 1)];
-            if (freeRun ? freeRunSelected : source != SourceMidi)
+            if (freeRun ? freeRunSelected : (source != SourceMidi && ! keysTookOver))
                 return songMode.load (std::memory_order_relaxed) ? songSlot : selectedSlot.load (std::memory_order_relaxed);
             return -1;
         }
@@ -482,7 +492,7 @@ namespace dseq
         {
             if (numHeld > 0)
                 return held[(size_t) (numHeld - 1)];
-            if (freeRun ? freeRunSelected : source != SourceMidi)
+            if (freeRun ? freeRunSelected : (source != SourceMidi && ! keysTookOver))
                 return songMode.load (std::memory_order_relaxed) ? kSongSlot : selectedSlot.load (std::memory_order_relaxed);
             return -1;
         }
@@ -571,6 +581,37 @@ namespace dseq
             lookaheadStep.fill (kNone);
         }
 
+
+        /** Drops the hits a pattern already scheduled (swung, rolled or shifted hits still to come). Live-roll
+
+            hits stay: they belong to the roll buttons, not the pattern. */
+
+        void dropPatternHits() noexcept
+
+        {
+
+            for (int t = 0; t < kSeqTracks; ++t)
+
+            {
+
+                auto& list = pending[(size_t) t];
+
+                int w = 0;
+
+                for (int i = 0; i < numPending[(size_t) t]; ++i)
+
+                    if (list[(size_t) i].liveRoll)
+
+                        list[(size_t) (w++)] = list[(size_t) i];
+
+                numPending[(size_t) t] = w;
+
+            }
+
+            lookaheadStep.fill (kNone);
+
+        }
+
         /** Step n begins: schedules its hits (and the early-shifted hits of step n + 1). */
         void playStep (int64_t n) noexcept
         {
@@ -651,6 +692,7 @@ namespace dseq
         void stop() noexcept
         {
             numHeld = 0;   // stopping the DAW ends pattern play
+            keysTookOver = false;   // the next DAW run starts with the selected slot again (Internal / Both)
             lastFired = kNone;
             lastFiredPlayed = false;
             stepSlot = -1;
@@ -697,6 +739,7 @@ namespace dseq
         double wrapSample = -1.0;
         int64_t lastFired = kNone;
         bool lastFiredPlayed = false;
+        bool keysTookOver = false;   // a trigger key was used since the DAW started: no auto-play of the selected slot
         std::array<int, kPatternSlots> held {};
         int numHeld = 0;
         std::array<int, kSeqTracks> stepIndex {};

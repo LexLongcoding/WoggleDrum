@@ -2,6 +2,14 @@
 unmodified Mutable Instruments Braids, Plaits and Peaks code, with a Woggle Bug and two LFOs to modulate every
 engine control. VST3 + Standalone, Windows + Linux. Free and open source (AGPL-3.0-or-later).
 
+## 1.2.2 - fix: patterns stop with the trigger key
+- **Fixed: a pattern now stops when its trigger key's note ends.** Before, releasing a slot's trigger key
+  (or the DAW's note ending) handed playback back to the selected pattern whenever SOURCE was INT or BOTH,
+  so the sequence carried on with the DAW; with PLAY on it carried on too. Now a trigger key takes over: from
+  the first key until the DAW stops, patterns play only while a key is held, and the note-off stops the pattern
+  right there, including swung, rolled or shifted hits still to come. A key also switches PLAY off. With no
+  trigger keys used, SOURCE INT / BOTH play the selected pattern with the DAW as before.
+
 ## 1.2.1 - fix: Braids CYMB drone
 - **Braids CYMB no longer drones.** Picking CYMB for a pad plays it once as a preview, and on a pad with AD>VCA off
   (any pad switched over from another engine) that hit rang on for ever. CYMB now always plays through its AD

@@ -379,6 +379,7 @@ void SynthProcessor::handleMidi (const juce::MidiMessage& m, int pos, int numSam
     {
         noteHolds[static_cast<size_t> (note)] = static_cast<int8_t> (slot);
         sequencer.keyDown (slot, pos, currentRate, fire);
+        playRequested = false;   // the key takes over from PLAY: its note-off stops the pattern
         return;
     }
 
